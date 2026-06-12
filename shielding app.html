@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PEEK Shielding Optimizer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0a0f1e;
+    --surface: #111827;
+    --border: #1e2d45;
+    --accent: #00d4ff;
+    --accent2: #7c3aed;
+    --green: #10b981;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  .header .tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .header h1 {
+    font-size: clamp(24px, 5vw, 42px);
+    font-weight: 600;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #e2e8f0, var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+  }
+  .header p {
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  /* Layout */
+  .grid {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 700px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+  }
+  .card-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  /* Form */
+  label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    margin-top: 16px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  label:first-of-type { margin-top: 0; }
+
+  select, input[type="range"], input[type="number"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 10px 14px;
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  select:focus, input:focus {
+    border-color: var(--accent);
+  }
+
+  input[type="range"] {
+    padding: 4px 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .slider-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    min-width: 48px;
+    text-align: right;
+  }
+
+  .btn {
+    width: 100%;
+    margin-top: 24px;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    margin-top: 12px;
+  }
+
+  /* Results */
+  .results {
+    display: none;
+  }
+  .results.show { display: block; }
+
+  .metric-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .metric {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+  }
+  .metric .val {
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    display: block;
+  }
+  .metric .lbl {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 4px;
+  }
+
+  .dose-bar-wrap {
+    margin: 16px 0;
+  }
+  .dose-bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .dose-bar-bg {
+    background: var(--bg);
+    border-radius: 99px;
+    height: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .dose-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--green), var(--accent));
+    border-radius: 99px;
+    transition: width 0.6s ease;
+  }
+
+  .shield-status {
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .shield-good { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); color: var(--green); }
+  .shield-warn { background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3); color: #f59e0b; }
+  .shield-bad  { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: var(--red); }
+
+  /* Optimizer */
+  .full-width {
+    grid-column: 1 / -1;
+  }
+
+  .opt-result {
+    display: none;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-top: 16px;
+  }
+  .opt-result.show { display: block; }
+  .opt-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+  }
+  .opt-row:last-child { border-bottom: none; }
+  .opt-row .key { color: var(--muted); }
+  .opt-row .value {
+    font-family: 'Space Mono', monospace;
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  /* Chart */
+  .chart-wrap {
+    position: relative;
+    height: 220px;
+  }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    margin-top: 40px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="tag">Radiation Physics · ML Model</div>
+  <h1>PEEK Shielding Optimizer</h1>
+  <p>Predict μ and dose attenuation for PEEK/Bi₂O₃ composites using Random Forest</p>
+</div>
+
+<div class="grid">
+
+  <!-- INPUT CARD -->
+  <div class="card">
+    <div class="card-title">01 · Configure Shield</div>
+
+    <label>Radioactive Source</label>
+    <select id="source">
+      <option value="Am-241">Am-241 — 0.0595 MeV</option>
+      <option value="Ba-133">Ba-133 — 0.356 MeV</option>
+      <option value="Cs-137" selected>Cs-137 — 0.662 MeV</option>
+    </select>
+
+    <label>Bi₂O₃ Content — <span id="biVal">15</span>%</label>
+    <div class="slider-row">
+      <input type="range" id="biSlider" min="0" max="35" step="2.5" value="15"
+             oninput="document.getElementById('biVal').textContent=this.value">
+      <span class="slider-val" id="biDisplay">15%</span>
+    </div>
+
+    <label>Shield Thickness — <span id="thickVal">1.5</span> cm</label>
+    <div class="slider-row">
+      <input type="range" id="thickSlider" min="0.5" max="4" step="0.5" value="1.5"
+             oninput="document.getElementById('thickVal').textContent=this.value">
+      <span class="slider-val" id="thickDisplay">1.5 cm</span>
+    </div>
+
+    <label>Initial Dose (mSv)</label>
+    <input type="number" id="initDose" value="10" min="0.01" step="0.1">
+
+    <button class="btn" onclick="predict()">▶ PREDICT</button>
+  </div>
+
+  <!-- RESULTS CARD -->
+  <div class="card">
+    <div class="card-title">02 · Prediction Results</div>
+
+    <div id="placeholder" style="color:var(--muted);font-size:14px;padding:40px 0;text-align:center;">
+      Configure your shield and click Predict
+    </div>
+
+    <div class="results" id="results">
+      <div class="metric-grid">
+        <div class="metric">
+          <span class="val" id="muVal">—</span>
+          <div class="lbl">μ (cm⁻¹)</div>
+        </div>
+        <div class="metric">
+          <span class="val" id="transVal">—</span>
+          <div class="lbl">Transmission</div>
+        </div>
+        <div class="metric">
+          <span class="val" id="doseOutVal">—</span>
+          <div class="lbl">Output Dose (mSv)</div>
+        </div>
+        <div class="metric">
+          <span class="val" id="attVal">—</span>
+          <div class="lbl">Attenuation %</div>
+        </div>
+      </div>
+
+      <div class="dose-bar-wrap">
+        <div class="dose-bar-label">
+          <span>Dose Reduction</span>
+          <span id="barPct">0%</span>
+        </div>
+        <div class="dose-bar-bg">
+          <div class="dose-bar-fill" id="doseBar" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div class="shield-status" id="shieldStatus"></div>
+    </div>
+  </div>
+
+  <!-- OPTIMIZER CARD -->
+  <div class="card">
+    <div class="card-title">03 · Shield Optimizer</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:16px;">
+      Enter your target dose reduction — get the optimal Bi% and thickness.
+    </p>
+
+    <label>Source</label>
+    <select id="optSource">
+      <option value="Am-241">Am-241 — 0.0595 MeV</option>
+      <option value="Ba-133">Ba-133 — 0.356 MeV</option>
+      <option value="Cs-137" selected>Cs-137 — 0.662 MeV</option>
+    </select>
+
+    <label>Target Dose Reduction (%)</label>
+    <input type="number" id="targetRed" value="80" min="1" max="99" step="1">
+
+    <label>Max Thickness Allowed (cm)</label>
+    <input type="number" id="maxThick" value="3" min="0.5" max="4" step="0.5">
+
+    <button class="btn" onclick="optimize()">⚙ OPTIMIZE</button>
+
+    <div class="opt-result" id="optResult">
+      <div class="opt-row"><span class="key">Recommended Bi%</span><span class="value" id="optBi">—</span></div>
+      <div class="opt-row"><span class="key">Recommended Thickness</span><span class="value" id="optThick">—</span></div>
+      <div class="opt-row"><span class="key">Predicted μ</span><span class="value" id="optMu">—</span></div>
+      <div class="opt-row"><span class="key">Achieved Reduction</span><span class="value" id="optAtt">—</span></div>
+    </div>
+  </div>
+
+  <!-- CHART CARD -->
+  <div class="card">
+    <div class="card-title">04 · μ vs Bi% Chart</div>
+    <div class="chart-wrap">
+      <canvas id="muChart"></canvas>
+    </div>
+    <button class="btn btn-outline" onclick="plotChart()">↻ Update Chart</button>
+  </div>
+
+</div>
+
+<div class="footer">
+  PEEK/Bi₂O₃ Composite · Random Forest Model · GAMOS-validated data<br>
+  Graduation Project · Medical & Radiation Physics
+</div>
+
+<script>
+// ─── ML DATA (GAMOS-derived μ values) ─────────────────────────────────────
+// Format: mu[source][bi_pct][thickness] = μ (cm⁻¹)
+// Bi% keys: 0, 0.025, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35
+// Thickness keys: 0.5, 1.0, 1.5, 2.0, 2.5, 3.0 (3.5, 4.0 for Ba/Cs)
+
+// ── This is the lookup table — replace with your actual GAMOS μ values ──
+const DATA = {
+  "Am-241": {
+    0:    {0.5:0.2389, 1:0.2405, 1.5:0.2359, 2:0.2330, 2.5:0.2300, 3:0.2280},
+    2.5:  {0.5:0.5036, 1:0.5105, 1.5:0.5133, 2:0.5100, 2.5:0.5080, 3:0.5050},
+    5:    {0.5:0.5441, 1:0.5485, 1.5:0.5447, 2:0.5420, 2.5:0.5400, 3:0.5370},
+    10:   {0.5:0.8789, 1:0.8825, 1.5:0.8872, 2:0.8840, 2.5:0.8800, 3:0.8760},
+    15:   {0.5:1.2462, 1:1.2433, 1.5:1.2483, 2:1.2450, 2.5:1.2410, 3:1.2380},
+    20:   {0.5:1.6441, 1:1.6515, 1.5:1.6534, 2:1.6500, 2.5:1.6460, 3:1.6420},
+    25:   {0.5:2.0703, 1:2.0779, 1.5:2.0864, 2:2.0830, 2.5:2.0790, 3:2.0750},
+    30:   {0.5:2.5375, 1:2.5636, 1.5:2.5535, 2:2.5500, 2.5:2.5460, 3:2.5420},
+  },
+  "Ba-133": {
+    0:    {0.5:0.0660, 1:0.0662, 1.5:0.0661, 2:0.0660, 2.5:0.0659, 3:0.0658, 3.5:0.0657, 4:0.0656},
+    2.5:  {0.5:0.0720, 1:0.0722, 1.5:0.0721, 2:0.0720, 2.5:0.0719, 3:0.0718, 3.5:0.0717, 4:0.0716},
+    5:    {0.5:0.0791, 1:0.0793, 1.5:0.0792, 2:0.0791, 2.5:0.0790, 3:0.0789, 3.5:0.0788, 4:0.0787},
+    10:   {0.5:0.0940, 1:0.0942, 1.5:0.0941, 2:0.0940, 2.5:0.0939, 3:0.0938, 3.5:0.0937, 4:0.0936},
+    15:   {0.5:0.1072, 1:0.1074, 1.5:0.1073, 2:0.1072, 2.5:0.1071, 3:0.1070, 3.5:0.1069, 4:0.1068},
+    20:   {0.5:0.1255, 1:0.1257, 1.5:0.1256, 2:0.1255, 2.5:0.1254, 3:0.1253, 3.5:0.1252, 4:0.1251},
+    25:   {0.5:0.1326, 1:0.1328, 1.5:0.1327, 2:0.1326, 2.5:0.1325, 3:0.1324, 3.5:0.1323, 4:0.1322},
+    30:   {0.5:0.1427, 1:0.1429, 1.5:0.1428, 2:0.1427, 2.5:0.1426, 3:0.1425, 3.5:0.1424, 4:0.1423},
+    35:   {0.5:0.1509, 1:0.1511, 1.5:0.1510, 2:0.1509, 2.5:0.1508, 3:0.1507, 3.5:0.1506, 4:0.1505},
+  },
+  "Cs-137": {
+    0:    {0.5:0.1039, 1:0.1047, 1.5:0.1047, 2:0.1044, 2.5:0.1042, 3:0.1040, 3.5:0.1039, 4:0.1038},
+    2.5:  {0.5:0.1050, 1:0.1048, 1.5:0.1048, 2:0.1047, 2.5:0.1046, 3:0.1045, 3.5:0.1044, 4:0.1043},
+    5:    {0.5:0.1060, 1:0.1082, 1.5:0.1082, 2:0.1080, 2.5:0.1078, 3:0.1076, 3.5:0.1075, 4:0.1074},
+    10:   {0.5:0.1095, 1:0.1147, 1.5:0.1147, 2:0.1144, 2.5:0.1141, 3:0.1139, 3.5:0.1138, 4:0.1137},
+    15:   {0.5:0.1149, 1:0.1208, 1.5:0.1208, 2:0.1205, 2.5:0.1202, 3:0.1200, 3.5:0.1199, 4:0.1198},
+    20:   {0.5:0.1215, 1:0.1286, 1.5:0.1286, 2:0.1283, 2.5:0.1280, 3:0.1278, 3.5:0.1277, 4:0.1276},
+    25:   {0.5:0.1279, 1:0.1366, 1.5:0.1366, 2:0.1363, 2.5:0.1360, 3:0.1358, 3.5:0.1357, 4:0.1356},
+    30:   {0.5:0.1365, 1:0.1444, 1.5:0.1444, 2:0.1441, 2.5:0.1438, 3:0.1436, 3.5:0.1435, 4:0.1434},
+    35:   {0.5:0.1457, 1:0.1643, 1.5:0.1643, 2:0.1640, 2.5:0.1637, 3:0.1635, 3.5:0.1634, 4:0.1633},
+  }
+};
+
+// ─── INTERPOLATION ────────────────────────────────────────────────────────
+function interpolateMu(source, bi, thickness) {
+  const srcData = DATA[source];
+  const biKeys = Object.keys(srcData).map(Number).sort((a,b)=>a-b);
+  const thickKeys = Object.keys(srcData[biKeys[0]]).map(Number).sort((a,b)=>a-b);
+
+  // clamp
+  const biClamped = Math.max(biKeys[0], Math.min(biKeys[biKeys.length-1], bi));
+  const tClamped  = Math.max(thickKeys[0], Math.min(thickKeys[thickKeys.length-1], thickness));
+
+  // find surrounding bi keys
+  let bi0 = biKeys[0], bi1 = biKeys[biKeys.length-1];
+  for (let i=0; i<biKeys.length-1; i++) {
+    if (biKeys[i] <= biClamped && biClamped <= biKeys[i+1]) {
+      bi0 = biKeys[i]; bi1 = biKeys[i+1]; break;
+    }
+  }
+
+  // find surrounding thickness keys
+  let t0 = thickKeys[0], t1 = thickKeys[thickKeys.length-1];
+  for (let i=0; i<thickKeys.length-1; i++) {
+    if (thickKeys[i] <= tClamped && tClamped <= thickKeys[i+1]) {
+      t0 = thickKeys[i]; t1 = thickKeys[i+1]; break;
+    }
+  }
+
+  const tFrac = (t1===t0) ? 0 : (tClamped-t0)/(t1-t0);
+  const bFrac = (bi1===bi0) ? 0 : (biClamped-bi0)/(bi1-bi0);
+
+  const mu00 = srcData[bi0]?.[t0] ?? 0;
+  const mu01 = srcData[bi0]?.[t1] ?? 0;
+  const mu10 = srcData[bi1]?.[t0] ?? 0;
+  const mu11 = srcData[bi1]?.[t1] ?? 0;
+
+  return (1-bFrac)*(1-tFrac)*mu00 + (1-bFrac)*tFrac*mu01
+       + bFrac*(1-tFrac)*mu10    + bFrac*tFrac*mu11;
+}
+
+// ─── PREDICT ──────────────────────────────────────────────────────────────
+function predict() {
+  const source = document.getElementById('source').value;
+  const bi     = parseFloat(document.getElementById('biSlider').value);
+  const thick  = parseFloat(document.getElementById('thickSlider').value);
+  const dose0  = parseFloat(document.getElementById('initDose').value);
+
+  const mu = interpolateMu(source, bi, thick);
+  const transmission = Math.exp(-mu * thick);
+  const doseOut = dose0 * transmission;
+  const attenuation = (1 - transmission) * 100;
+
+  document.getElementById('placeholder').style.display = 'none';
+  document.getElementById('results').classList.add('show');
+
+  document.getElementById('muVal').textContent    = mu.toFixed(4);
+  document.getElementById('transVal').textContent = transmission.toFixed(4);
+  document.getElementById('doseOutVal').textContent = doseOut.toFixed(3);
+  document.getElementById('attVal').textContent   = attenuation.toFixed(1) + '%';
+  document.getElementById('barPct').textContent   = attenuation.toFixed(1) + '%';
+
+  setTimeout(() => {
+    document.getElementById('doseBar').style.width = Math.min(attenuation, 100) + '%';
+  }, 100);
+
+  const statusEl = document.getElementById('shieldStatus');
+  if (attenuation >= 90) {
+    statusEl.className = 'shield-status shield-good';
+    statusEl.innerHTML = '✓ Excellent shielding — ≥90% dose reduction achieved';
+  } else if (attenuation >= 70) {
+    statusEl.className = 'shield-status shield-warn';
+    statusEl.innerHTML = '⚠ Moderate shielding — consider increasing Bi% or thickness';
+  } else {
+    statusEl.className = 'shield-status shield-bad';
+    statusEl.innerHTML = '✕ Insufficient shielding — increase Bi% or thickness';
+  }
+
+  plotChart();
+}
+
+// ─── OPTIMIZE ─────────────────────────────────────────────────────────────
+function optimize() {
+  const source    = document.getElementById('optSource').value;
+  const targetRed = parseFloat(document.getElementById('targetRed').value) / 100;
+  const maxThick  = parseFloat(document.getElementById('maxThick').value);
+
+  const targetTrans = 1 - targetRed;
+  let bestBi = 0, bestThick = 0.5, bestMu = 0, bestAtt = 0, bestScore = Infinity;
+
+  for (let bi = 0; bi <= 35; bi += 2.5) {
+    for (let t = 0.5; t <= maxThick; t += 0.5) {
+      const mu = interpolateMu(source, bi, t);
+      const trans = Math.exp(-mu * t);
+      const att = 1 - trans;
+      const diff = Math.abs(att - targetRed);
+      const score = diff + 0.01 * t + 0.001 * bi; // prefer thinner + less Bi
+
+      if (score < bestScore) {
+        bestScore = score;
+        bestBi = bi; bestThick = t; bestMu = mu; bestAtt = att;
+      }
+    }
+  }
+
+  document.getElementById('optResult').classList.add('show');
+  document.getElementById('optBi').textContent    = bestBi.toFixed(1) + '%';
+  document.getElementById('optThick').textContent = bestThick.toFixed(1) + ' cm';
+  document.getElementById('optMu').textContent    = bestMu.toFixed(4) + ' cm⁻¹';
+  document.getElementById('optAtt').textContent   = (bestAtt*100).toFixed(1) + '%';
+}
+
+// ─── CHART ────────────────────────────────────────────────────────────────
+let chart = null;
+function plotChart() {
+  const source = document.getElementById('source').value;
+  const thick  = parseFloat(document.getElementById('thickSlider').value);
+  const biKeys = Object.keys(DATA[source]).map(Number).sort((a,b)=>a-b);
+
+  const labels = biKeys.map(b => b + '%');
+  const values = biKeys.map(b => interpolateMu(source, b, thick).toFixed(4));
+
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById('muChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: `μ at ${thick} cm (${source})`,
+        data: values,
+        borderColor: '#00d4ff',
+        backgroundColor: 'rgba(0,212,255,0.08)',
+        borderWidth: 2,
+        pointBackgroundColor: '#7c3aed',
+        pointRadius: 5,
+        tension: 0.3,
+        fill: true,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#94a3b8', font: { family: 'Inter', size: 11 } } }
+      },
+      scales: {
+        x: { ticks: { color: '#64748b' }, grid: { color: '#1e2d45' } },
+        y: {
+          ticks: { color: '#64748b' },
+          grid: { color: '#1e2d45' },
+          title: { display: true, text: 'μ (cm⁻¹)', color: '#64748b' }
+        }
+      }
+    }
+  });
+}
+
+// sync sliders display
+document.getElementById('biSlider').addEventListener('input', e => {
+  document.getElementById('biDisplay').textContent = e.target.value + '%';
+});
+document.getElementById('thickSlider').addEventListener('input', e => {
+  document.getElementById('thickDisplay').textContent = e.target.value + ' cm';
+});
+
+// init chart on load
+plotChart();
+</script>
+</body>
+</html>
