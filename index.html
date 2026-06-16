@@ -385,9 +385,80 @@
     </div>
   </div>
 
+  <!-- WORKER SAFETY CARD -->
+  <div class="card full-width">
+    <div class="card-title">04 · Worker Safety — ICRP Compliance</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:20px;">
+      Check if your working conditions are within ICRP limits (20 mSv/year for occupational workers).
+    </p>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;">
+      <div>
+        <label>Dose Rate without Shield (mSv/hr)</label>
+        <input type="number" id="doseRate" value="0.5" min="0.001" step="0.01">
+      </div>
+      <div>
+        <label>Working Hours per Week</label>
+        <input type="number" id="workHours" value="40" min="1" max="168" step="1">
+      </div>
+      <div>
+        <label>Working Weeks per Year</label>
+        <input type="number" id="workWeeks" value="48" min="1" max="52" step="1">
+      </div>
+      <div>
+        <label>Shield Source</label>
+        <select id="safetySource">
+          <option value="Am-241">Am-241 — 0.0595 MeV</option>
+          <option value="Ba-133">Ba-133 — 0.356 MeV</option>
+          <option value="Cs-137" selected>Cs-137 — 0.662 MeV</option>
+        </select>
+      </div>
+      <div>
+        <label>Bi% of Shield</label>
+        <input type="number" id="safetyBi" value="15" min="0" max="35" step="2.5">
+      </div>
+      <div>
+        <label>Shield Thickness (cm)</label>
+        <input type="number" id="safetyThick" value="1.5" min="0.5" max="4" step="0.5">
+      </div>
+    </div>
+
+    <button class="btn" style="max-width:300px;margin-top:20px;" onclick="checkSafety()">🛡 CHECK SAFETY</button>
+
+    <div id="safetyResult" style="display:none;margin-top:20px;">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px;">
+        <div class="metric">
+          <span class="val" id="annualNoShield">—</span>
+          <div class="lbl">Annual Dose (No Shield)</div>
+        </div>
+        <div class="metric">
+          <span class="val" id="annualWithShield">—</span>
+          <div class="lbl">Annual Dose (With Shield)</div>
+        </div>
+        <div class="metric">
+          <span class="val" id="maxHoursPerDay">—</span>
+          <div class="lbl">Max Safe Hours/Day</div>
+        </div>
+        <div class="metric">
+          <span class="val" id="doseReduction">—</span>
+          <div class="lbl">Dose Reduction</div>
+        </div>
+      </div>
+
+      <div class="shield-status" id="safetyStatus"></div>
+
+      <div style="margin-top:16px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:16px;">
+        <div style="font-family:'Space Mono',monospace;font-size:11px;color:var(--accent);letter-spacing:2px;margin-bottom:12px;">ICRP LIMITS REFERENCE</div>
+        <div class="opt-row"><span class="key">Occupational workers</span><span class="value">20 mSv/year</span></div>
+        <div class="opt-row"><span class="key">General public</span><span class="value">1 mSv/year</span></div>
+        <div class="opt-row"><span class="key">Pregnant workers</span><span class="value">1 mSv (gestation)</span></div>
+      </div>
+    </div>
+  </div>
+
   <!-- CHART CARD -->
   <div class="card">
-    <div class="card-title">04 · μ vs Bi% Chart</div>
+    <div class="card-title">05 · μ vs Bi% Chart</div>
     <div class="chart-wrap">
       <canvas id="muChart"></canvas>
     </div>
@@ -439,7 +510,6 @@ const DATA = {
         "4": { "0": 0.1039, "2.5": 0.1044, "5": 0.1077, "7.5": 0.1118, "10": 0.1145, "12.5": 0.119, "15": 0.1223, "17.5": 0.1266, "20": 0.1312, "22.5": 0.1331, "25": 0.1352, "27.5": 0.1452, "30": 0.1503, "32.5": 0.1565, "35": 0.1617 }
     }
 };
-
 // ─── INTERPOLATION ────────────────────────────────────────────────────────
 function interpolateMu(source, bi, thickness) {
   const srcData = DATA[source];
@@ -547,6 +617,47 @@ function optimize() {
   document.getElementById('optThick').textContent = bestThick.toFixed(1) + ' cm';
   document.getElementById('optMu').textContent    = bestMu.toFixed(4) + ' cm⁻¹';
   document.getElementById('optAtt').textContent   = (bestAtt*100).toFixed(1) + '%';
+}
+
+// ─── WORKER SAFETY ───────────────────────────────────────────────────────
+function checkSafety() {
+  const doseRate  = parseFloat(document.getElementById('doseRate').value);
+  const hours     = parseFloat(document.getElementById('workHours').value);
+  const weeks     = parseFloat(document.getElementById('workWeeks').value);
+  const source    = document.getElementById('safetySource').value;
+  const bi        = parseFloat(document.getElementById('safetyBi').value);
+  const thick     = parseFloat(document.getElementById('safetyThick').value);
+
+  const ICRP_LIMIT = 20; // mSv/year occupational
+
+  const mu = interpolateMu(source, bi, thick);
+  const transmission = Math.exp(-mu * thick);
+
+  const annualNoShield   = doseRate * hours * weeks;
+  const annualWithShield = annualNoShield * transmission;
+  const reduction        = (1 - transmission) * 100;
+
+  // max safe hours per day (5 days/week, 48 weeks)
+  const maxAnnualHours = ICRP_LIMIT / (doseRate * transmission);
+  const maxHoursPerDay = maxAnnualHours / (weeks * 5);
+
+  document.getElementById('safetyResult').style.display = 'block';
+  document.getElementById('annualNoShield').textContent   = annualNoShield.toFixed(2) + ' mSv';
+  document.getElementById('annualWithShield').textContent = annualWithShield.toFixed(2) + ' mSv';
+  document.getElementById('maxHoursPerDay').textContent   = Math.min(maxHoursPerDay, 24).toFixed(1) + ' hr';
+  document.getElementById('doseReduction').textContent    = reduction.toFixed(1) + '%';
+
+  const statusEl = document.getElementById('safetyStatus');
+  if (annualWithShield <= ICRP_LIMIT) {
+    statusEl.className = 'shield-status shield-good';
+    statusEl.innerHTML = `✓ SAFE — Annual dose (${annualWithShield.toFixed(2)} mSv) is within ICRP limit of 20 mSv/year`;
+  } else if (annualWithShield <= ICRP_LIMIT * 1.5) {
+    statusEl.className = 'shield-status shield-warn';
+    statusEl.innerHTML = `⚠ BORDERLINE — ${annualWithShield.toFixed(2)} mSv/year exceeds limit. Increase Bi% or thickness.`;
+  } else {
+    statusEl.className = 'shield-status shield-bad';
+    statusEl.innerHTML = `✕ UNSAFE — ${annualWithShield.toFixed(2)} mSv/year is ${(annualWithShield/ICRP_LIMIT).toFixed(1)}× above ICRP limit!`;
+  }
 }
 
 // ─── CHART ────────────────────────────────────────────────────────────────
